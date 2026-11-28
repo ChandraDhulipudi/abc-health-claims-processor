@@ -18,7 +18,7 @@ public class OpenApiConfig {
                         .description("Real-time and batch medical claims adjudication engine supporting "
                                 + "No Charge, Flat Dollar, and Percentage After Deductible rules.")
                         .contact(new Contact()
-                                .name("Chandra Dhulipudi")
+                                .name("Chandra Mouli Dhulipudi")
                                 .url("https://github.com/ChandraDhulipudi/abc-health-claims-processor")));
     }
 }

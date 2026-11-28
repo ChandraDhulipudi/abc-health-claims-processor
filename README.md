@@ -1,15 +1,15 @@
 # ABC Health Insurance — Claims Adjudication Engine
 
-An enterprise medical claims adjudication and deductible tracking engine built with **Java 21+** and **Spring Boot 4.2.0**. The system ingests insurance plan definitions, coverage matrices, and policyholder profiles from reference Excel data into an in-memory relational database and exposes three execution channels: an **interactive web dashboard**, a **RESTful API with Swagger/OpenAPI 3**, and a **headless batch CLI runner**.
+A claims adjudication and deductible tracking application built with Java 21 and Spring Boot 4.2. It loads plans, coverage rules, and policyholder data from an Excel workbook and provides a web dashboard, REST API, and batch CLI.
 
 ---
 
 ## Key Capabilities
 
-* **Sequential Batch Adjudication:** Processes multi-row CSV claim files in strict chronological/row order, dynamically updating both **Individual** and **Family** accumulated deductibles across family members sharing a policy.
-* **Isolated Snapshot Execution:** Each batch run operates on an in-memory snapshot (`AdjudicationContext`) with $O(1)$ indexed lookups—preventing $N+1$ database queries while keeping baseline database records clean across repeated runs.
-* **Strategy-Driven Benefit Rules:** Decoupled rule evaluation supporting **No Charge**, **Flat Dollar**, and **Coinsurance After Deductible** coverage models.
-* **Real-Time Stateless API:** Instant single-claim adjudication (`POST /api/claims/process`) supporting custom accumulated deductible overrides.
+* **Sequential Batch Adjudication:** Processes CSV claims in input order while updating individual and family deductible accumulators.
+* **Isolated Batch State:** Each batch run uses an in-memory `AdjudicationContext` snapshot so repeated runs start from the reference deductible balances.
+* **Strategy-Based Benefits:** Supports No Charge, Flat Dollar, and Coinsurance After Deductible coverage models.
+* **Real-Time Adjudication:** Processes a single claim through `POST /api/claims/process`, including caller-supplied deductible overrides.
 * **Three Operational Interfaces:**
   1. **Web Dashboard** (`http://localhost:8080`) with drag-and-drop CSV upload, local disk batch execution, real-time claim simulator, KPI cards, and Chart.js financial split visualization.
   2. **Interactive Swagger UI** (`http://localhost:8080/swagger-ui.html`) with live request/response schemas.
@@ -23,7 +23,7 @@ An enterprise medical claims adjudication and deductible tracking engine built w
 | :--- | :--- |
 | **Runtime & Framework** | Java 21+, Spring Boot 4.2.0 (Web MVC, Data JPA, Validation) |
 | **Database** | H2 In-Memory Database (`jdbc:h2:mem:abchealth`) |
-| **Excel & CSV Processing** | Apache POI (`XSSFWorkbook`), `java.nio.file` streaming |
+| **Excel & CSV Processing** | Apache POI (`XSSFWorkbook`), OpenCSV |
 | **API Documentation** | Springdoc OpenAPI 3 (`springdoc-openapi-starter-webmvc-ui` 3.0.0) |
 | **Frontend** | Semantic HTML5, Tailwind CSS, Vanilla ES Modules, Chart.js |
 | **Build & Testing** | Maven Wrapper (`./mvnw`), JUnit 5, Lombok |
@@ -103,7 +103,7 @@ Invalid transactions are preserved in-place in batch outputs with zeroed financi
 | **`E0001`** | `Policy holder does not exist` | Missing `policyHolderId`, unknown member, or mismatched `policyId` |
 | **`E0002`** | `Policy holder not covered on date of service` | `dateOfService` is before `coverageStartDate` or after `coverageEndDate` |
 | **`E0003`** | `Service not covered under policy plan` | `coverageMainCategory` + `coverageSubCategory` is not covered under the member's `planId` |
-| **`E0004`** | `Invalid transaction data` | Missing/malformed date (`YYYY-MM-DD`) or missing/negative `billedAmount` |
+| **`E0004`** | `Invalid transaction data` | Missing/malformed date (`YYYY-MM-DD`) or missing/negative/zero `billedAmount` |
 
 ---
 

@@ -15,10 +15,6 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Supports Batch CLI execution:
- * java -jar claims-processor.jar <inputTransactionFile.csv> <outputTransactionFile.csv>
- */
 @Component
 @RequiredArgsConstructor
 public class BatchCliRunner implements CommandLineRunner {
@@ -34,7 +30,6 @@ public class BatchCliRunner implements CommandLineRunner {
                 .toList();
 
         if (nonOptionArgs.isEmpty()) {
-            // Normal web server startup
             return;
         }
 

@@ -356,7 +356,6 @@ function wireEvents() {
     document.getElementById('tableFilter').addEventListener('input', renderResultsTable);
     document.getElementById('downloadCsvBtn').addEventListener('click', downloadLatestCsv);
 
-    // File input & true drag-and-drop listeners
     const fileInput = document.getElementById('csvFileInput');
     const dropZone = document.getElementById('dropZone');
 

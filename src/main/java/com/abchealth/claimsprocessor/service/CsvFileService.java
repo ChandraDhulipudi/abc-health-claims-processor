@@ -60,7 +60,7 @@ public class CsvFileService {
             } catch (CsvException ex) {
                 throw new IOException("Malformed CSV data.", ex);
             }
-            for (int i = 1; i < rows.size(); i++) { // skip header row
+            for (int i = 1; i < rows.size(); i++) {
                 String[] row = rows.get(i);
                 if (row.length == 0 || (row.length == 1 && row[0].trim().isEmpty())) {
                     continue;
@@ -124,10 +124,6 @@ public class CsvFileService {
         }
     }
 
-    /**
-     * Generates a CSV copy of the SampleTransactions tab from the bundled Excel file
-     * so users can test batch mode with one click.
-     */
     public String generateSampleTransactionsCsv() throws Exception {
         StringWriter sw = new StringWriter();
         try (InputStream is = new ClassPathResource("SamplePlanAndTransactionData.xlsx").getInputStream();

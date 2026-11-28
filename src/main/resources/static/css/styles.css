@@ -1,4 +1,3 @@
-/* Custom subtle scrollbar for wide financial tables */
 .table-scroll::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -17,7 +16,6 @@
     background: #94a3b8;
 }
 
-/* Active drag-and-drop highlight state */
 .dropzone-active {
     border-color: #4f46e5 !important;
     background-color: #eef2ff !important;
