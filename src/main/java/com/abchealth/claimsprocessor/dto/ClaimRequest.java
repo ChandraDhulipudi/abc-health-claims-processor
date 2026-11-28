@@ -1,8 +1,15 @@
 package com.abchealth.claimsprocessor.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.*;
+
 import java.math.BigDecimal;
 
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 @Schema(description = "Medical claim transaction request payload")
 public class ClaimRequest {
 
@@ -29,71 +36,4 @@ public class ClaimRequest {
 
     @Schema(description = "Optional current family accumulated deductible (for stateless real-time API calls)", example = "6000.00")
     private BigDecimal familyAccumulatedDeductible;
-
-    public ClaimRequest() {
-    }
-
-    public String getPolicyId() {
-        return policyId;
-    }
-
-    public void setPolicyId(String policyId) {
-        this.policyId = policyId;
-    }
-
-    public String getPolicyHolderId() {
-        return policyHolderId;
-    }
-
-    public void setPolicyHolderId(String policyHolderId) {
-        this.policyHolderId = policyHolderId;
-    }
-
-    public String getDateOfService() {
-        return dateOfService;
-    }
-
-    public void setDateOfService(String dateOfService) {
-        this.dateOfService = dateOfService;
-    }
-
-    public String getCoverageMainCategory() {
-        return coverageMainCategory;
-    }
-
-    public void setCoverageMainCategory(String coverageMainCategory) {
-        this.coverageMainCategory = coverageMainCategory;
-    }
-
-    public String getCoverageSubCategory() {
-        return coverageSubCategory;
-    }
-
-    public void setCoverageSubCategory(String coverageSubCategory) {
-        this.coverageSubCategory = coverageSubCategory;
-    }
-
-    public BigDecimal getBilledAmount() {
-        return billedAmount;
-    }
-
-    public void setBilledAmount(BigDecimal billedAmount) {
-        this.billedAmount = billedAmount;
-    }
-
-    public BigDecimal getIndividualAccumulatedDeductible() {
-        return individualAccumulatedDeductible;
-    }
-
-    public void setIndividualAccumulatedDeductible(BigDecimal individualAccumulatedDeductible) {
-        this.individualAccumulatedDeductible = individualAccumulatedDeductible;
-    }
-
-    public BigDecimal getFamilyAccumulatedDeductible() {
-        return familyAccumulatedDeductible;
-    }
-
-    public void setFamilyAccumulatedDeductible(BigDecimal familyAccumulatedDeductible) {
-        this.familyAccumulatedDeductible = familyAccumulatedDeductible;
-    }
 }

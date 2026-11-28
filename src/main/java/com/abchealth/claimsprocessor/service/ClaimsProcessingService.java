@@ -8,6 +8,7 @@ import com.abchealth.claimsprocessor.model.PolicyHolder;
 import com.abchealth.claimsprocessor.repository.PlanCoverageRepository;
 import com.abchealth.claimsprocessor.repository.PlanRepository;
 import com.abchealth.claimsprocessor.repository.PolicyHolderRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -19,6 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
+@RequiredArgsConstructor
 public class ClaimsProcessingService {
 
     private static final Pattern PERCENT_PATTERN = Pattern.compile("^(\\d+(?:\\.\\d+)?)%\\s+AFTER\\s+DEDUCTIBLE$", Pattern.CASE_INSENSITIVE);
@@ -27,14 +29,6 @@ public class ClaimsProcessingService {
     private final PlanRepository planRepository;
     private final PlanCoverageRepository coverageRepository;
     private final PolicyHolderRepository policyHolderRepository;
-
-    public ClaimsProcessingService(PlanRepository planRepository,
-                                   PlanCoverageRepository coverageRepository,
-                                   PolicyHolderRepository policyHolderRepository) {
-        this.planRepository = planRepository;
-        this.coverageRepository = coverageRepository;
-        this.policyHolderRepository = policyHolderRepository;
-    }
 
     /**
      * Batch processing: loads a fresh in-memory snapshot of all policy holders so repeated
@@ -103,31 +97,31 @@ public class ClaimsProcessingService {
 
         // 1. Validate Policy Holder existence first (matches E0001 in sample data)
         if (holderId.isEmpty() || !holdersById.containsKey(holderId)) {
-            return ClaimResult.error(req, null, "E0001", "Policy holder does not exist");
+            return ClaimResult.error(req, "E0001", "Policy holder does not exist");
         }
         PolicyHolder holder = holdersById.get(holderId);
         if (!policyId.isEmpty() && !holder.getPolicyId().equals(policyId)) {
-            return ClaimResult.error(req, null, "E0001", "Policy holder does not belong to specified PolicyId");
+            return ClaimResult.error(req, "E0001", "Policy holder does not belong to specified PolicyId");
         }
 
         // 2. Validate basic input fields
         if (dateStr.isEmpty() || mainCat.isEmpty() || subCat.isEmpty() || billed == null || billed.compareTo(BigDecimal.ZERO) < 0) {
-            return ClaimResult.error(req, null, "E0004", "Invalid or missing transaction fields");
+            return ClaimResult.error(req, "E0004", "Invalid or missing transaction fields");
         }
 
         LocalDate serviceDate;
         try {
             serviceDate = LocalDate.parse(dateStr.substring(0, 10));
         } catch (DateTimeParseException | IndexOutOfBoundsException e) {
-            return ClaimResult.error(req, null, "E0004", "Invalid Date of service format (expected YYYY-MM-DD)");
+            return ClaimResult.error(req, "E0004", "Invalid Date of service format (expected YYYY-MM-DD)");
         }
 
         // 3. Validate Active Coverage Dates
         if (holder.getCoverageStartDate() != null && serviceDate.isBefore(holder.getCoverageStartDate())) {
-            return ClaimResult.error(req, null, "E0002", "Service date is before coverage start date");
+            return ClaimResult.error(req, "E0002", "Service date is before coverage start date");
         }
         if (holder.getCoverageEndDate() != null && serviceDate.isAfter(holder.getCoverageEndDate())) {
-            return ClaimResult.error(req, null, "E0002", "Policy coverage expired before service date");
+            return ClaimResult.error(req, "E0002", "Policy coverage expired before service date");
         }
 
         // 4. Lookup Plan & Coverage Rule
@@ -136,7 +130,7 @@ public class ClaimsProcessingService {
 
         String ruleText = resolveCoverageRule(holder.getPlanId(), mainCat, subCat);
         if (ruleText == null) {
-            return ClaimResult.error(req, null, "E0003", "Coverage category or sub-category not found in plan");
+            return ClaimResult.error(req, "E0003", "Coverage category or sub-category not found in plan");
         }
 
         // 5. Calculate Split & Update Deductibles
@@ -181,7 +175,7 @@ public class ClaimsProcessingService {
             indAccum = indAccum.add(holderPays);
             famAccum = famAccum.add(holderPays);
         } else {
-            return ClaimResult.error(req, null, "E0003", "Unsupported coverage rule format: " + ruleText);
+            return ClaimResult.error(req, "E0003", "Unsupported coverage rule format: " + ruleText);
         }
 
         holder.setIndividualAccumulatedDeductible(indAccum);

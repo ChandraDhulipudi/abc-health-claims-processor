@@ -4,6 +4,7 @@ import com.abchealth.claimsprocessor.dto.ClaimRequest;
 import com.abchealth.claimsprocessor.dto.ClaimResult;
 import com.abchealth.claimsprocessor.service.ClaimsProcessingService;
 import com.abchealth.claimsprocessor.service.CsvFileService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ApplicationContext;
@@ -19,19 +20,12 @@ import java.util.List;
  * java -jar claims-processor.jar <inputTransactionFile.csv> <outputTransactionFile.csv>
  */
 @Component
+@RequiredArgsConstructor
 public class BatchCliRunner implements CommandLineRunner {
 
     private final CsvFileService csvFileService;
     private final ClaimsProcessingService processingService;
     private final ApplicationContext context;
-
-    public BatchCliRunner(CsvFileService csvFileService,
-                          ClaimsProcessingService processingService,
-                          ApplicationContext context) {
-        this.csvFileService = csvFileService;
-        this.processingService = processingService;
-        this.context = context;
-    }
 
     @Override
     public void run(String... args) throws Exception {

@@ -9,6 +9,7 @@ import com.abchealth.claimsprocessor.service.ClaimsProcessingService;
 import com.abchealth.claimsprocessor.service.CsvFileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
+@RequiredArgsConstructor
 @Tag(name = "Claims Adjudication", description = "Endpoints for real-time claim calculation, batch CSV processing, and plan reference lookup")
 public class ClaimsController {
 
@@ -30,18 +32,6 @@ public class ClaimsController {
     private final PlanRepository planRepository;
     private final PlanCoverageRepository coverageRepository;
     private final PolicyHolderRepository policyHolderRepository;
-
-    public ClaimsController(ClaimsProcessingService processingService,
-                            CsvFileService csvFileService,
-                            PlanRepository planRepository,
-                            PlanCoverageRepository coverageRepository,
-                            PolicyHolderRepository policyHolderRepository) {
-        this.processingService = processingService;
-        this.csvFileService = csvFileService;
-        this.planRepository = planRepository;
-        this.coverageRepository = coverageRepository;
-        this.policyHolderRepository = policyHolderRepository;
-    }
 
     @Operation(summary = "Adjudicate a single claim in real time",
             description = "Calculates Policy Holder Pays vs. Plan Pays and updated deductibles for a single claim JSON request.")

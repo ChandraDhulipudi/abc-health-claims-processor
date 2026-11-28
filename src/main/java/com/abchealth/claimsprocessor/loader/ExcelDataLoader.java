@@ -7,6 +7,8 @@ import com.abchealth.claimsprocessor.repository.PlanCoverageRepository;
 import com.abchealth.claimsprocessor.repository.PlanRepository;
 import com.abchealth.claimsprocessor.repository.PolicyHolderRepository;
 import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ClassPathResource;
@@ -18,20 +20,14 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
 
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class ExcelDataLoader {
 
     private final PlanRepository planRepository;
     private final PlanCoverageRepository coverageRepository;
     private final PolicyHolderRepository policyHolderRepository;
-
-    public ExcelDataLoader(PlanRepository planRepository,
-                           PlanCoverageRepository coverageRepository,
-                           PolicyHolderRepository policyHolderRepository) {
-        this.planRepository = planRepository;
-        this.coverageRepository = coverageRepository;
-        this.policyHolderRepository = policyHolderRepository;
-    }
 
     @PostConstruct
     public void loadReferenceData() {
@@ -45,7 +41,7 @@ public class ExcelDataLoader {
             loadPlanCoverages(workbook.getSheet("PlanCoverage"));
             loadPolicies(workbook.getSheet("PolicyData"));
 
-            System.out.printf("Loaded %d plans, %d coverage rules, and %d policy holders.%n",
+            log.info("Loaded %d plans, %d coverage rules, and %d policy holders.%n",
                     planRepository.count(), coverageRepository.count(), policyHolderRepository.count());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load reference data from SamplePlanAndTransactionData.xlsx", e);
