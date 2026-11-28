@@ -7,6 +7,8 @@ import com.abchealth.claimsprocessor.repository.PlanRepository;
 import com.abchealth.claimsprocessor.repository.PolicyHolderRepository;
 import com.abchealth.claimsprocessor.service.ClaimsProcessingService;
 import com.abchealth.claimsprocessor.service.CsvFileService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +22,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
+@Tag(name = "Claims Adjudication", description = "Endpoints for real-time claim calculation, batch CSV processing, and plan reference lookup")
 public class ClaimsController {
 
     private final ClaimsProcessingService processingService;
@@ -40,17 +43,15 @@ public class ClaimsController {
         this.policyHolderRepository = policyHolderRepository;
     }
 
-    /**
-     * Interface 3: Real-Time REST API for single claim calculation.
-     */
+    @Operation(summary = "Adjudicate a single claim in real time",
+            description = "Calculates Policy Holder Pays vs. Plan Pays and updated deductibles for a single claim JSON request.")
     @PostMapping("/claims/process")
     public ResponseEntity<ClaimResult> processSingleClaim(@RequestBody ClaimRequest request) {
         return ResponseEntity.ok(processingService.processSingleRealtime(request));
     }
 
-    /**
-     * Interface 1a (Web GUI): Process CSV using local file paths and write output CSV.
-     */
+    @Operation(summary = "Process batch CSV via local disk file paths",
+            description = "Reads transactions sequentially from inputPath, applies deductible rules, and writes the 14-column CSV to outputPath.")
     @PostMapping("/claims/batch/paths")
     public ResponseEntity<?> processBatchByPaths(@RequestBody Map<String, String> payload) {
         try {
@@ -78,10 +79,9 @@ public class ClaimsController {
         }
     }
 
-    /**
-     * Interface 1b (Web GUI): Upload CSV directly from browser and return JSON + downloadable CSV.
-     */
-    @PostMapping("/claims/batch/upload")
+    @Operation(summary = "Upload and adjudicate a batch CSV file",
+            description = "Accepts a multipart .csv file upload and returns both structured JSON results and downloadable CSV text.")
+    @PostMapping(value = "/claims/batch/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> processBatchUpload(@RequestParam("file") MultipartFile file) {
         try {
             List<ClaimRequest> requests = csvFileService.readRequestsFromStream(file.getInputStream());
@@ -97,9 +97,8 @@ public class ClaimsController {
         }
     }
 
-    /**
-     * Download SampleTransactions.csv extracted from the reference Excel file.
-     */
+    @Operation(summary = "Download SampleTransactions.csv",
+            description = "Exports the 19 sample input transactions from the reference Excel workbook as a downloadable CSV.")
     @GetMapping("/claims/sample-input")
     public ResponseEntity<String> downloadSampleInputCsv() throws Exception {
         String csv = csvFileService.generateSampleTransactionsCsv();
@@ -109,9 +108,8 @@ public class ClaimsController {
                 .body(csv);
     }
 
-    /**
-     * Reference data endpoint to populate Web UI dropdowns & plan explorer.
-     */
+    @Operation(summary = "Get loaded plans, coverage rules, and policyholders",
+            description = "Returns all 3 insurance plans, 54 coverage rules, and 10 policyholder profiles loaded into H2.")
     @GetMapping("/reference")
     public ResponseEntity<?> getReferenceData() {
         return ResponseEntity.ok(Map.of(
