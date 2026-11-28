@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABC Health Insurance — Claims Adjudication Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+
+  <!-- Top Navigation -->
+  <header class="bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-400/20 border border-emerald-400/40 flex items-center justify-center font-bold text-emerald-300 text-lg">
+          ABC
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">ABC Health Insurance</h1>
+          <p class="text-xs text-blue-200">Enterprise Claims Adjudication & Deductible Engine</p>
+        </div>
+      </div>
+
+      <nav class="flex gap-2 bg-white/10 p-1 rounded-xl">
+        <button onclick="switchTab('batch')" id="tab-batch" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-indigo-950 shadow">
+          Batch CSV Processor
+        </button>
+        <button onclick="switchTab('realtime')" id="tab-realtime" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-blue-100 hover:bg-white/10">
+          Real-Time Claim API
+        </button>
+        <button onclick="switchTab('reference')" id="tab-reference" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-blue-100 hover:bg-white/10">
+          Plans & Members
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-8">
+
+    <!-- ==================== TAB 1: BATCH CSV PROCESSOR ==================== -->
+    <section id="view-batch" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Card A: File Path Mode (Per Specification) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-slate-900">1. Local File Path Processing</h2>
+            <a href="/api/claims/sample-input" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline">
+              Download SampleTransactions.csv
+            </a>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Input CSV File Path</label>
+              <input id="inputPath" type="text" placeholder="C:\Users\chand\Apps\SampleTransactions.csv"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Output CSV File Path</label>
+              <input id="outputPath" type="text" placeholder="C:\Users\chand\Apps\SampleTransactionsProcessed.csv"
+                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <button onclick="runPathBatch()"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition shadow-sm">
+              Process Local CSV & Save Output
+            </button>
+          </div>
+        </div>
+
+        <!-- Card B: Drag & Drop Browser Upload -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 mb-1">2. Direct Browser CSV Upload</h2>
+            <p class="text-xs text-slate-500 mb-4">Upload any transaction CSV directly to preview & download adjudicated output.</p>
+          </div>
+
+          <label id="dropZone"
+                 class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition bg-slate-50/70">
+            <input id="csvFileInput" type="file" accept=".csv" class="hidden" onchange="handleFileUpload(this.files[0])" />
+            <p class="text-sm font-semibold text-slate-700">Drop your <span class="text-indigo-600">.csv</span> file here or click to browse</p>
+            <p class="text-xs text-slate-400 mt-1">Supports standard 6-column ABC Health transaction format</p>
+          </label>
+        </div>
+      </div>
+
+      <!-- Status Alert -->
+      <div id="batchAlert" class="hidden rounded-xl p-4 text-sm font-medium"></div>
+
+      <!-- KPI Summary + Chart -->
+      <div id="batchSummarySection" class="hidden space-y-6">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-medium">Total Claims</p>
+            <p id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-medium">Total Billed</p>
+            <p id="kpiBilled" class="text-2xl font-bold text-slate-900 mt-1">$0.00</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-medium">Plan Pays</p>
+            <p id="kpiPlanPays" class="text-2xl font-bold text-emerald-600 mt-1">$0.00</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-medium">Policyholder Pays</p>
+            <p id="kpiHolderPays" class="text-2xl font-bold text-indigo-600 mt-1">$0.00</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500 font-medium">Rejected Claims</p>
+            <p id="kpiErrors" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+          </div>
+        </div>
+
+        <!-- Results Table + Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center">
+            <h3 class="text-sm font-bold text-slate-800 mb-3 self-start">Financial Responsibility Split</h3>
+            <div class="w-48 h-48">
+              <canvas id="splitChart"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <h3 class="text-sm font-bold text-slate-900">Adjudicated Transactions</h3>
+                <input id="tableFilter" oninput="renderResultsTable()" type="text" placeholder="Filter by ID, category, error..."
+                       class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <button id="downloadCsvBtn" onclick="downloadLatestCsv()"
+                      class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">
+                Download Processed CSV
+              </button>
+            </div>
+
+            <div class="overflow-x-auto max-h-[480px]">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-100 text-slate-600 uppercase sticky top-0">
+                  <tr>
+                    <th class="p-3">#</th>
+                    <th class="p-3">Policy / Holder</th>
+                    <th class="p-3">Date</th>
+                    <th class="p-3">Service</th>
+                    <th class="p-3 text-right">Billed</th>
+                    <th class="p-3 text-right">Holder Pays</th>
+                    <th class="p-3 text-right">Plan Pays</th>
+                    <th class="p-3">Rule</th>
+                    <th class="p-3 text-right">Ind / Fam Ded.</th>
+                    <th class="p-3">Status / Message</th>
+                  </tr>
+                </thead>
+                <tbody id="resultsTbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: REAL-TIME CLAIM SIMULATOR ==================== -->
+    <section id="view-realtime" class="hidden max-w-4xl mx-auto">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Real-Time Claim Adjudication (<code class="text-xs bg-slate-100 px-2 py-0.5 rounded">POST /api/claims/process</code>)</h2>
+          <p class="text-xs text-slate-500 mt-1">Simulate an instant claim evaluation with custom accumulated deductible balances.</p>
+        </div>
+
+        <form onsubmit="submitRealtimeClaim(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Policy Holder</label>
+            <select id="rtHolder" onchange="prefillHolderDefaults()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Date of Service</label>
+            <input id="rtDate" type="date" value="2016-07-15" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Coverage Main Category</label>
+            <select id="rtMainCat" onchange="populateSubCategories()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Coverage Sub Category</label>
+            <select id="rtSubCat" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Billed Amount ($)</label>
+            <input id="rtBilled" type="number" step="0.01" value="1000.00" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Ind. Accumulated ($)</label>
+              <input id="rtIndAccum" type="number" step="0.01" value="0" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Fam. Accumulated ($)</label>
+              <input id="rtFamAccum" type="number" step="0.01" value="0" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="md:col-span-2">
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">
+              Calculate Claim Split
+            </button>
+          </div>
+        </form>
+
+        <div id="rtOutput" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PLANS & MEMBERS EXPLORER ==================== -->
+    <section id="view-reference" class="hidden space-y-6">
+      <div id="plansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200">
+          <h3 class="text-sm font-bold text-slate-900">Enrolled Policy Holders (2016 Baseline)</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3">Policy ID</th>
+                <th class="p-3">Holder ID</th>
+                <th class="p-3">Name</th>
+                <th class="p-3">Plan</th>
+                <th class="p-3">Coverage Dates</th>
+                <th class="p-3 text-right">2016 Ind. Deductible</th>
+                <th class="p-3 text-right">2016 Fam. Deductible</th>
+              </tr>
+            </thead>
+            <tbody id="holdersTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let latestResults = [];
+    let latestCsvContent = "";
+    let refData = { plans: [], coverages: [], policyHolders: [] };
+    let splitChartInstance = null;
+
+    async function init() {
+      const res = await fetch('/api/reference');
+      refData = await res.json();
+      populateReferenceViews();
+    }
+
+    function switchTab(tab) {
+      ['batch', 'realtime', 'reference'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-indigo-950 shadow';
+        } else {
+          btn.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-blue-100 hover:bg-white/10';
+        }
+      });
+    }
+
+    async function runPathBatch() {
+      const inputPath = document.getElementById('inputPath').value;
+      const outputPath = document.getElementById('outputPath').value;
+      const res = await fetch('/api/claims/batch/paths', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inputPath, outputPath })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showAlert('error', data.error || 'Failed to process file paths.');
+        return;
+      }
+      showAlert('success', `Processed ${data.results.length} transactions and wrote output to: ${data.outputFile}`);
+      latestResults = data.results;
+      latestCsvContent = "";
+      document.getElementById('downloadCsvBtn').classList.add('hidden');
+      renderSummaryAndTable();
+    }
+
+    async function handleFileUpload(file) {
+      if (!file) return;
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/claims/batch/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) {
+        showAlert('error', data.error || 'CSV upload failed.');
+        return;
+      }
+      showAlert('success', `Successfully adjudicated ${data.results.length} transactions from "${file.name}".`);
+      latestResults = data.results;
+      latestCsvContent = data.csvContent;
+      document.getElementById('downloadCsvBtn').classList.remove('hidden');
+      renderSummaryAndTable();
+    }
+
+    function downloadLatestCsv() {
+      if (!latestCsvContent) return;
+      const blob = new Blob([latestCsvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ProcessedTransactions.csv';
+      a.click();
+    }
+
+    function showAlert(type, msg) {
+      const el = document.getElementById('batchAlert');
+      el.classList.remove('hidden', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+      if (type === 'error') {
+        el.classList.add('bg-rose-50', 'text-rose-800', 'border', 'border-rose-200');
+      } else {
+        el.classList.add('bg-emerald-50', 'text-emerald-800', 'border', 'border-emerald-200');
+      }
+      el.textContent = msg;
+    }
+
+    function renderSummaryAndTable() {
+      document.getElementById('batchSummarySection').classList.remove('hidden');
+      let billed = 0, planPays = 0, holderPays = 0, errors = 0;
+
+      latestResults.forEach(r => {
+        if (r.errorCode) {
+          errors++;
+        } else {
+          billed += Number(r.billedAmount || 0);
+          planPays += Number(r.planPays || 0);
+          holderPays += Number(r.policyHolderPays || 0);
+        }
+      });
+
+      document.getElementById('kpiTotal').textContent = latestResults.length;
+      document.getElementById('kpiBilled').textContent = '$' + billed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById('kpiPlanPays').textContent = '$' + planPays.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById('kpiHolderPays').textContent = '$' + holderPays.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById('kpiErrors').textContent = errors;
+
+      if (splitChartInstance) splitChartInstance.destroy();
+      splitChartInstance = new Chart(document.getElementById('splitChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Plan Pays', 'Policyholder Pays'],
+          datasets: [{
+            data: [planPays, holderPays],
+            backgroundColor: ['#10b981', '#4f46e5'],
+            borderWidth: 0
+          }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } } }
+      });
+
+      renderResultsTable();
+    }
+
+    function renderResultsTable() {
+      const q = (document.getElementById('tableFilter').value || '').toLowerCase();
+      const tbody = document.getElementById('resultsTbody');
+      tbody.innerHTML = '';
+
+      latestResults.forEach((r, idx) => {
+        const hay = `${r.policyId} ${r.policyHolderId} ${r.coverageMainCategory} ${r.coverageSubCategory} ${r.errorCode} ${r.processingMessage}`.toLowerCase();
+        if (q && !hay.includes(q)) return;
+
+        const isErr = !!r.errorCode;
+        const tr = document.createElement('tr');
+        tr.className = isErr ? 'bg-rose-50/70' : 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="p-3 font-mono text-slate-400">${idx + 1}</td>
+          <td class="p-3"><div class="font-semibold">${r.policyHolderId || '-'}</div><div class="text-slate-400">${r.policyId || '-'}</div></td>
+          <td class="p-3 whitespace-nowrap">${r.dateOfService || '-'}</td>
+          <td class="p-3"><div class="font-medium">${r.coverageSubCategory || '-'}</div><div class="text-slate-400">${r.coverageMainCategory || '-'}</div></td>
+          <td class="p-3 text-right font-mono">${r.billedAmount != null ? '$' + Number(r.billedAmount).toFixed(2) : '-'}</td>
+          <td class="p-3 text-right font-mono font-semibold text-indigo-700">${r.policyHolderPays != null ? '$' + Number(r.policyHolderPays).toFixed(2) : '-'}</td>
+          <td class="p-3 text-right font-mono font-semibold text-emerald-700">${r.planPays != null ? '$' + Number(r.planPays).toFixed(2) : '-'}</td>
+          <td class="p-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 font-medium">${r.ruleUsed || '-'}</span></td>
+          <td class="p-3 text-right font-mono">${r.individualAccumulatedDeductible != null ? '$' + Number(r.individualAccumulatedDeductible).toFixed(2) + ' / $' + Number(r.familyAccumulatedDeductible).toFixed(2) : '-'}</td>
+          <td class="p-3">${isErr
+            ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">${r.errorCode}: ${r.errorMessage}</span>`
+            : `<span class="text-slate-600">${r.processingMessage}</span>`}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function populateReferenceViews() {
+      // Plans cards
+      const plansGrid = document.getElementById('plansGrid');
+      plansGrid.innerHTML = refData.plans.map(p => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex justify-between items-center">
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs">${p.planId}</span>
+            <span class="text-xs text-slate-400">${p.coverageType}</span>
+          </div>
+          <h3 class="text-base font-bold text-slate-900 mt-3">${p.planName}</h3>
+          <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+            <div><span class="text-slate-400 block">Ind. Deductible</span><span class="font-bold text-slate-800">$${Number(p.individualDeductible).toLocaleString()}</span></div>
+            <div><span class="text-slate-400 block">Fam. Deductible</span><span class="font-bold text-slate-800">$${Number(p.familyDeductible).toLocaleString()}</span></div>
+          </div>
+        </div>
+      `).join('');
+
+      // Policy holders table + Real-Time select
+      const holdersTbody = document.getElementById('holdersTbody');
+      const rtHolder = document.getElementById('rtHolder');
+      holdersTbody.innerHTML = '';
+      rtHolder.innerHTML = '';
+
+      refData.policyHolders.forEach(h => {
+        holdersTbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-mono">${h.policyId}</td>
+            <td class="p-3 font-mono font-semibold">${h.policyHolderId}</td>
+            <td class="p-3">${h.firstName} ${h.lastName}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">${h.planId}</span></td>
+            <td class="p-3">${h.coverageStartDate} &rarr; ${h.coverageEndDate || 'Active'}</td>
+            <td class="p-3 text-right font-mono">$${Number(h.individualAccumulatedDeductible).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono">$${Number(h.familyAccumulatedDeductible).toFixed(2)}</td>
+          </tr>
+        `;
+        rtHolder.innerHTML += `<option value="${h.policyHolderId}">${h.policyHolderId} — ${h.firstName} ${h.lastName} (${h.planId})</option>`;
+      });
+
+      prefillHolderDefaults();
+
+      // Categories
+      const mainCats = [...new Set(refData.coverages.map(c => c.mainCategory))];
+      const rtMainCat = document.getElementById('rtMainCat');
+      rtMainCat.innerHTML = mainCats.map(c => `<option value="${c}">${c}</option>`).join('');
+      populateSubCategories();
+    }
+
+    function prefillHolderDefaults() {
+      const id = document.getElementById('rtHolder').value;
+      const h = refData.policyHolders.find(x => x.policyHolderId === id);
+      if (h) {
+        document.getElementById('rtIndAccum').value = h.individualAccumulatedDeductible;
+        document.getElementById('rtFamAccum').value = h.familyAccumulatedDeductible;
+      }
+    }
+
+    function populateSubCategories() {
+      const main = document.getElementById('rtMainCat').value;
+      const subs = new Set();
+      refData.coverages.filter(c => c.mainCategory === main).forEach(c => {
+        c.subCategory.split(',').forEach(s => {
+          const clean = s.trim();
+          if (!clean.endsWith('ETC.')) subs.add(clean);
+        });
+      });
+      document.getElementById('rtSubCat').innerHTML = [...subs].map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+
+    async function submitRealtimeClaim(e) {
+      e.preventDefault();
+      const holderId = document.getElementById('rtHolder').value;
+      const h = refData.policyHolders.find(x => x.policyHolderId === holderId);
+      const payload = {
+        policyId: h ? h.policyId : '',
+        policyHolderId: holderId,
+        dateOfService: document.getElementById('rtDate').value,
+        coverageMainCategory: document.getElementById('rtMainCat').value,
+        coverageSubCategory: document.getElementById('rtSubCat').value,
+        billedAmount: parseFloat(document.getElementById('rtBilled').value),
+        individualAccumulatedDeductible: parseFloat(document.getElementById('rtIndAccum').value),
+        familyAccumulatedDeductible: parseFloat(document.getElementById('rtFamAccum').value)
+      };
+
+      const res = await fetch('/api/claims/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const r = await res.json();
+      const out = document.getElementById('rtOutput');
+      out.classList.remove('hidden');
+
+      if (r.errorCode) {
+        out.innerHTML = `<div class="text-rose-700 font-bold">${r.errorCode}: ${r.errorMessage}</div>`;
+      } else {
+        out.innerHTML = `
+          <div class="grid grid-cols-3 gap-4 text-center mb-4">
+            <div class="bg-white p-3 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-400">Policyholder Pays</div>
+              <div class="text-xl font-bold text-indigo-700">$${Number(r.policyHolderPays).toFixed(2)}</div>
+            </div>
+            <div class="bg-white p-3 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-400">Plan Pays</div>
+              <div class="text-xl font-bold text-emerald-600">$${Number(r.planPays).toFixed(2)}</div>
+            </div>
+            <div class="bg-white p-3 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-400">New Ind / Fam Deductible</div>
+              <div class="text-sm font-bold text-slate-800 mt-1">$${Number(r.individualAccumulatedDeductible).toFixed(2)} / $${Number(r.familyAccumulatedDeductible).toFixed(2)}</div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-600"><strong>Rule Applied:</strong> ${r.ruleUsed} &mdash; ${r.processingMessage}</div>
+        `;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
