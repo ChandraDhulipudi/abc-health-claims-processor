@@ -12,10 +12,12 @@ import com.abchealth.claimsprocessor.service.CsvFileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -23,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
@@ -31,6 +34,8 @@ class GlobalExceptionHandlingTest {
     private MockMvc mockMvc;
     private ClaimsProcessingService processingService;
     private CsvFileService csvFileService;
+    @TempDir
+    Path tempDir;
 
     @BeforeEach
     void setUp() {
@@ -97,14 +102,11 @@ class GlobalExceptionHandlingTest {
 
     @Test
     void missingBatchInputReturnsNotFoundProblem() throws Exception {
+        String inputPath = tempDir.resolve("missing-claims.csv").toString().replace("\\", "\\\\");
+        String outputPath = tempDir.resolve("processed.csv").toString().replace("\\", "\\\\");
         mockMvc.perform(post("/api/claims/batch/paths")
                         .contentType("application/json")
-                        .content("""
-                                {
-                                  "inputPath":"C:\\\\definitely\\\\missing-claims.csv",
-                                  "outputPath":"C:\\\\definitely\\\\processed.csv"
-                                }
-                                """))
+                        .content("{\"inputPath\":\"" + inputPath + "\",\"outputPath\":\"" + outputPath + "\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(header().string("Content-Type", "application/problem+json"))
                 .andExpect(jsonPath("$.type").value("urn:abc-health:problem:file-not-found"))
@@ -178,5 +180,53 @@ class GlobalExceptionHandlingTest {
                 .andExpect(jsonPath("$.type").value("urn:abc-health:problem:internal-error"))
                 .andExpect(jsonPath("$.errorCode").value("INT_500"))
                 .andExpect(jsonPath("$.detail").value("An unexpected error occurred."));
+    }
+
+    @Test
+    void unsupportedMediaTypeReturnsProblemDetail() throws Exception {
+        mockMvc.perform(post("/api/claims/process")
+                        .contentType("text/plain")
+                        .content("{}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.type").value("urn:abc-health:problem:unsupported-media-type"))
+                .andExpect(jsonPath("$.errorCode").value("MEDIA_415"));
+    }
+
+    @Test
+    void missingMultipartPartReturnsProblemDetail() throws Exception {
+        mockMvc.perform(multipart("/api/claims/batch/upload"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("urn:abc-health:problem:missing-upload"))
+                .andExpect(jsonPath("$.errorCode").value("FILE_400"));
+    }
+
+    @Test
+    void unsupportedHttpMethodReturnsProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/claims/process"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.type").value("urn:abc-health:problem:method-not-supported"))
+                .andExpect(jsonPath("$.errorCode").value("METHOD_405"));
+    }
+
+    @Test
+    void negativeAccumulatorAndZeroBilledReturnValidationProblem() throws Exception {
+        mockMvc.perform(post("/api/claims/process")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "policyId":"100001",
+                                  "policyHolderId":"1000011",
+                                  "dateOfService":"2016-05-08",
+                                  "coverageMainCategory":"Inpatient Hospital Care",
+                                  "coverageSubCategory":"ROOM AND BOARD",
+                                  "billedAmount":0,
+                                  "individualAccumulatedDeductible":-1,
+                                  "familyAccumulatedDeductible":-1
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("urn:abc-health:problem:validation-error"))
+                .andExpect(jsonPath("$.errorCode").value("VAL_400"))
+                .andExpect(jsonPath("$.fieldErrors").isArray());
     }
 }

@@ -78,7 +78,7 @@ public class ClaimsProcessingService implements ClaimsAdjudicationEngine {
         }
 
         if (isBlank(req.getDateOfService()) || req.getBilledAmount() == null
-                || req.getBilledAmount().compareTo(BigDecimal.ZERO) < 0) {
+                || req.getBilledAmount().compareTo(BigDecimal.ZERO) <= 0) {
             return ClaimResult.error(req, "E0004", "Invalid transaction data");
         }
 
