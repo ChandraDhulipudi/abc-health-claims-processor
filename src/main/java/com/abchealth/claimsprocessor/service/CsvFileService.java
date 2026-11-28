@@ -4,6 +4,7 @@ import com.abchealth.claimsprocessor.dto.ClaimRequest;
 import com.abchealth.claimsprocessor.dto.ClaimResult;
 import com.opencsv.CSVReader;
 import com.opencsv.CSVWriter;
+import com.opencsv.exceptions.CsvException;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ClassPathResource;
@@ -38,22 +39,27 @@ public class CsvFileService {
             "Processing message"
     };
 
-    public List<ClaimRequest> readRequestsFromCsv(Path inputPath) throws Exception {
+    public List<ClaimRequest> readRequestsFromCsv(Path inputPath) throws IOException {
         try (Reader reader = Files.newBufferedReader(inputPath, StandardCharsets.UTF_8)) {
             return parseCsvReader(reader);
         }
     }
 
-    public List<ClaimRequest> readRequestsFromStream(InputStream inputStream) throws Exception {
+    public List<ClaimRequest> readRequestsFromStream(InputStream inputStream) throws IOException {
         try (Reader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
             return parseCsvReader(reader);
         }
     }
 
-    private List<ClaimRequest> parseCsvReader(Reader reader) throws Exception {
+    private List<ClaimRequest> parseCsvReader(Reader reader) throws IOException {
         List<ClaimRequest> requests = new ArrayList<>();
         try (CSVReader csvReader = new CSVReader(reader)) {
-            List<String[]> rows = csvReader.readAll();
+            List<String[]> rows;
+            try {
+                rows = csvReader.readAll();
+            } catch (CsvException ex) {
+                throw new IOException("Malformed CSV data.", ex);
+            }
             for (int i = 1; i < rows.size(); i++) { // skip header row
                 String[] row = rows.get(i);
                 if (row.length == 0 || (row.length == 1 && row[0].trim().isEmpty())) {
@@ -79,7 +85,7 @@ public class CsvFileService {
         return requests;
     }
 
-    public void writeResultsToCsv(Path outputPath, List<ClaimResult> results) throws Exception {
+    public void writeResultsToCsv(Path outputPath, List<ClaimResult> results) throws IOException {
         if (outputPath.getParent() != null) {
             Files.createDirectories(outputPath.getParent());
         }
@@ -88,13 +94,13 @@ public class CsvFileService {
         }
     }
 
-    public String resultsToCsvString(List<ClaimResult> results) throws Exception {
+    public String resultsToCsvString(List<ClaimResult> results) throws IOException {
         StringWriter sw = new StringWriter();
         writeCsv(sw, results);
         return sw.toString();
     }
 
-    private void writeCsv(Writer writer, List<ClaimResult> results) throws Exception {
+    private void writeCsv(Writer writer, List<ClaimResult> results) throws IOException {
         try (CSVWriter csvWriter = new CSVWriter(writer)) {
             csvWriter.writeNext(OUTPUT_HEADERS, false);
             for (ClaimResult r : results) {
