@@ -13,12 +13,15 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Date;
+import java.util.ArrayList;
+import java.util.List;
 
 @Slf4j
 @Component
@@ -30,43 +33,54 @@ public class ExcelDataLoader {
     private final PolicyHolderRepository policyHolderRepository;
 
     @PostConstruct
+    @Transactional
     public void loadReferenceData() {
         if (planRepository.count() > 0) {
             return;
         }
+
         try (InputStream is = new ClassPathResource("SamplePlanAndTransactionData.xlsx").getInputStream();
              Workbook workbook = new XSSFWorkbook(is)) {
 
-            loadPlans(workbook.getSheet("PlanDescriptions"));
-            loadPlanCoverages(workbook.getSheet("PlanCoverage"));
-            loadPolicies(workbook.getSheet("PolicyData"));
+            List<Plan> plans = parsePlans(workbook.getSheet("PlanDescriptions"));
+            List<PlanCoverage> coverages = parsePlanCoverages(workbook.getSheet("PlanCoverage"));
+            List<PolicyHolder> holders = parsePolicies(workbook.getSheet("PolicyData"));
 
-            log.info("Loaded %d plans, %d coverage rules, and %d policy holders.%n",
-                    planRepository.count(), coverageRepository.count(), policyHolderRepository.count());
+            planRepository.saveAll(plans);
+            coverageRepository.saveAll(coverages);
+            policyHolderRepository.saveAll(holders);
+
+            log.info("Loaded {} plans, {} coverage rules, and {} policy holders in a single transaction.",
+                    plans.size(), coverages.size(), holders.size());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load reference data from SamplePlanAndTransactionData.xlsx", e);
         }
     }
 
-    private void loadPlans(Sheet sheet) {
+    private List<Plan> parsePlans(Sheet sheet) {
+        List<Plan> plans = new ArrayList<>();
         for (int i = 1; i <= sheet.getLastRowNum(); i++) {
             Row row = sheet.getRow(i);
             if (row == null) continue;
             String planId = getString(row.getCell(0));
             if (planId.isEmpty() || "PlanId".equalsIgnoreCase(planId)) continue;
 
-            String planName = getString(row.getCell(1)).replaceAll("\\s+", " ");
-            String coverageType = getString(row.getCell(2));
-            BigDecimal premium = getDecimal(row.getCell(3));
-            BigDecimal indDeductible = getDecimal(row.getCell(4));
-            BigDecimal famDeductible = getDecimal(row.getCell(5));
-
-            planRepository.save(new Plan(planId, planName, coverageType, premium, indDeductible, famDeductible));
+            plans.add(new Plan(
+                    planId,
+                    getString(row.getCell(1)).replaceAll("\\s+", " "),
+                    getString(row.getCell(2)),
+                    getDecimal(row.getCell(3)),
+                    getDecimal(row.getCell(4)),
+                    getDecimal(row.getCell(5))
+            ));
         }
+        return plans;
     }
 
-    private void loadPlanCoverages(Sheet sheet) {
+    private List<PlanCoverage> parsePlanCoverages(Sheet sheet) {
+        List<PlanCoverage> coverages = new ArrayList<>();
         String currentMainCategory = "";
+
         for (int i = 1; i <= sheet.getLastRowNum(); i++) {
             Row row = sheet.getRow(i);
             if (row == null) continue;
@@ -74,90 +88,82 @@ public class ExcelDataLoader {
             String mainCat = getString(row.getCell(0));
             String subCat = getString(row.getCell(1));
 
-            if ("Main Category".equalsIgnoreCase(mainCat)) {
-                continue;
-            }
-            if (mainCat.toLowerCase().startsWith("how to read")) {
-                break;
-            }
+            if ("Main Category".equalsIgnoreCase(mainCat)) continue;
+            if (mainCat.toLowerCase().startsWith("how to read")) break;
+
             if (!mainCat.isEmpty() && subCat.isEmpty()) {
                 currentMainCategory = mainCat.trim();
                 continue;
             }
             if (!subCat.isEmpty() && !currentMainCategory.isEmpty()) {
-                String p001Rule = normalizeRule(getString(row.getCell(2)));
-                String p002Rule = normalizeRule(getString(row.getCell(3)));
-                String p003Rule = normalizeRule(getString(row.getCell(4)));
-
-                coverageRepository.save(new PlanCoverage("P001", currentMainCategory, subCat.trim(), p001Rule));
-                coverageRepository.save(new PlanCoverage("P002", currentMainCategory, subCat.trim(), p002Rule));
-                coverageRepository.save(new PlanCoverage("P003", currentMainCategory, subCat.trim(), p003Rule));
+                String cleanSub = subCat.trim();
+                coverages.add(new PlanCoverage("P001", currentMainCategory, cleanSub, normalizeRule(getString(row.getCell(2)))));
+                coverages.add(new PlanCoverage("P002", currentMainCategory, cleanSub, normalizeRule(getString(row.getCell(3)))));
+                coverages.add(new PlanCoverage("P003", currentMainCategory, cleanSub, normalizeRule(getString(row.getCell(4)))));
             }
         }
+        return coverages;
     }
 
-    private void loadPolicies(Sheet sheet) {
+    private List<PolicyHolder> parsePolicies(Sheet sheet) {
+        List<PolicyHolder> holders = new ArrayList<>();
         for (int i = 1; i <= sheet.getLastRowNum(); i++) {
             Row row = sheet.getRow(i);
             if (row == null) continue;
 
             String policyId = getString(row.getCell(0));
-            if (policyId.isEmpty() || "PolicyId".equalsIgnoreCase(policyId)) {
-                continue;
-            }
-            if (policyId.toLowerCase().startsWith("note")) {
-                break;
-            }
+            if (policyId.isEmpty() || "PolicyId".equalsIgnoreCase(policyId)) continue;
+            if (policyId.toLowerCase().startsWith("note")) break;
 
-            String holderId = getString(row.getCell(1));
-            String firstName = getString(row.getCell(2));
-            String lastName = getString(row.getCell(3));
-            String planId = getString(row.getCell(4));
-            LocalDate startDate = getDate(row.getCell(5));
-            LocalDate endDate = getDate(row.getCell(6));
-            BigDecimal indAccum = getDecimal(row.getCell(7));
-            BigDecimal famAccum = getDecimal(row.getCell(8));
-
-            policyHolderRepository.save(new PolicyHolder(
-                    holderId, policyId, firstName, lastName, planId, startDate, endDate, indAccum, famAccum
+            holders.add(new PolicyHolder(
+                    getString(row.getCell(1)),
+                    policyId,
+                    getString(row.getCell(2)),
+                    getString(row.getCell(3)),
+                    getString(row.getCell(4)),
+                    getDate(row.getCell(5)),
+                    getDate(row.getCell(6)),
+                    getDecimal(row.getCell(7)),
+                    getDecimal(row.getCell(8))
             ));
         }
+        return holders;
     }
 
     private String normalizeRule(String raw) {
         String trimmed = raw.trim();
-        if (trimmed.matches("\\d+(\\.\\d+)?")) {
+        if (trimmed.matches("^\\d+(\\.\\d+)?$")) {
             return "$" + new BigDecimal(trimmed).stripTrailingZeros().toPlainString() + " FLAT";
         }
         return trimmed;
     }
 
     private String getString(Cell cell) {
-        if (cell == null) return "";
-        return switch (cell.getCellType()) {
-            case STRING -> cell.getStringCellValue().trim();
-            case NUMERIC -> BigDecimal.valueOf(cell.getNumericCellValue()).stripTrailingZeros().toPlainString();
-            case BOOLEAN -> Boolean.toString(cell.getBooleanCellValue());
-            default -> "";
-        };
+        if (cell == null || cell.getCellType() == CellType.BLANK) return "";
+        if (cell.getCellType() == CellType.NUMERIC) {
+            double val = cell.getNumericCellValue();
+            if (val == Math.floor(val)) return String.valueOf((long) val);
+            return String.valueOf(val);
+        }
+        return cell.toString().trim();
     }
 
     private BigDecimal getDecimal(Cell cell) {
-        if (cell == null) return BigDecimal.ZERO;
+        if (cell == null || cell.getCellType() == CellType.BLANK) return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         if (cell.getCellType() == CellType.NUMERIC) {
-            return BigDecimal.valueOf(cell.getNumericCellValue());
+            return BigDecimal.valueOf(cell.getNumericCellValue()).setScale(2, RoundingMode.HALF_UP);
         }
-        String val = getString(cell);
-        return val.isEmpty() ? BigDecimal.ZERO : new BigDecimal(val);
+        String cleaned = cell.toString().replace("$", "").replace(",", "").trim();
+        return cleaned.isEmpty() ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+                : new BigDecimal(cleaned).setScale(2, RoundingMode.HALF_UP);
     }
 
     private LocalDate getDate(Cell cell) {
         if (cell == null || cell.getCellType() == CellType.BLANK) return null;
         if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
-            Date date = cell.getDateCellValue();
-            return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            return cell.getDateCellValue().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         }
-        String text = getString(cell);
-        return text.isEmpty() ? null : LocalDate.parse(text.substring(0, 10));
+        String text = cell.toString().trim();
+        return text.isEmpty() ? null : LocalDate.parse(text);
     }
 }
